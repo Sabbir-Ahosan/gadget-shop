@@ -1,4 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+
+// ডিফল্ট অ্যাডমিন ইউজার (যাতে কখনোই নতুন করে রেজিস্টার না করতে হয়)
+const defaultAdmin = {
+  email: "admin@gmail.com",
+  password: "123456",
+  role: "admin"
+};
 
 const initialProducts = [
   { id: 1, name: "Wireless Headphones", price: 1500, category: "Audio", stock: 12, image: "🎧" },
@@ -9,19 +16,41 @@ const initialProducts = [
 ];
 
 export default function App() {
-  const [products, setProducts] = useState(initialProducts);
-  const [cart, setCart] = useState([]);
-  const [orders, setOrders] = useState([]);
-  
-  // User Database State (Registered Users Array)
-  const [registeredUsers, setRegisteredUsers] = useState([]);
-  const [currentUser, setCurrentUser] = useState(null);
-  
+  const [products, setProducts] = useState(() => {
+    const saved = localStorage.getItem('app_products');
+    return saved ? JSON.parse(saved) : initialProducts;
+  });
+
+  const [cart, setCart] = useState(() => {
+    const saved = localStorage.getItem('app_cart');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [orders, setOrders] = useState(() => {
+    const saved = localStorage.getItem('app_orders');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  // ডিফল্টভাবে অ্যাডমিন অ্যাকাউন্টকে লিস্টে যুক্ত রাখা হয়েছে
+  const [registeredUsers, setRegisteredUsers] = useState(() => {
+    const saved = localStorage.getItem('app_users');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      const hasAdmin = parsed.some(u => u.email === defaultAdmin.email);
+      return hasAdmin ? parsed : [defaultAdmin, ...parsed];
+    }
+    return [defaultAdmin];
+  });
+
+  const [currentUser, setCurrentUser] = useState(() => {
+    const saved = localStorage.getItem('app_currentUser');
+    return saved ? JSON.parse(saved) : null;
+  });
+
   const [currentTab, setCurrentTab] = useState('shop');
-  const [authMode, setAuthMode] = useState('login'); // 'login' or 'register'
+  const [authMode, setAuthMode] = useState('login'); 
   const [search, setSearch] = useState('');
 
-  // Form Input States
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authConfirmPassword, setAuthConfirmPassword] = useState('');
@@ -29,19 +58,38 @@ export default function App() {
 
   const [newProd, setNewProd] = useState({ name: '', price: '', category: 'Audio', stock: '' });
 
-  // Handle Registration
+  useEffect(() => {
+    localStorage.setItem('app_products', JSON.stringify(products));
+  }, [products]);
+
+  useEffect(() => {
+    localStorage.setItem('app_cart', JSON.stringify(cart));
+  }, [cart]);
+
+  useEffect(() => {
+    localStorage.setItem('app_orders', JSON.stringify(orders));
+  }, [orders]);
+
+  useEffect(() => {
+    localStorage.setItem('app_users', JSON.stringify(registeredUsers));
+  }, [registeredUsers]);
+
+  useEffect(() => {
+    localStorage.setItem('app_currentUser', JSON.stringify(currentUser));
+  }, [currentUser]);
+
   const handleRegister = (e) => {
     e.preventDefault();
     setAuthError('');
 
     if (authPassword !== authConfirmPassword) {
-      setAuthError('পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মিলছে না!');
+      setAuthError('পাসওয়ার্ড এবং কনফার্ম পাসওয়ার্ড মিলছে না!');
       return;
     }
 
     const existingUser = registeredUsers.find(u => u.email.toLowerCase() === authEmail.toLowerCase());
     if (existingUser) {
-      setAuthError('এই ইমেইল দিয়ে ইতোমধ্যে রেজিস্ট্রেশন করা হয়েছে!');
+      setAuthError('এই ইমেইল দিয়ে ইতোমধ্যে রেজিস্ট্রেশন করা হয়েছে!');
       return;
     }
 
@@ -49,15 +97,13 @@ export default function App() {
     const newUser = { email: authEmail, password: authPassword, role };
 
     setRegisteredUsers([...registeredUsers, newUser]);
-    alert("রেজিস্ট্রেশন সফল হয়েছে! এখন আপনার ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।");
+    alert("রেজিস্ট্রেশন সফল হয়েছে! এখন লগইন করুন।");
     
-    // Switch to Login Tab
     setAuthMode('login');
     setAuthPassword('');
     setAuthConfirmPassword('');
   };
 
-  // Handle Login
   const handleLogin = (e) => {
     e.preventDefault();
     setAuthError('');
@@ -67,20 +113,20 @@ export default function App() {
     );
 
     if (!matchedUser) {
-      setAuthError('ভুল ইমেইল অথবা পাসওয়ার্ড! আপনি যদি নতুন হন তবে আগে রেজিস্ট্রেশন করুন।');
+      setAuthError('ভুল ইমেইল অথবা পাসওয়ার্ড!');
       return;
     }
 
     setCurrentUser(matchedUser);
     setCurrentTab(matchedUser.role === 'admin' ? 'admin' : 'shop');
     
-    // Reset Form
     setAuthEmail('');
     setAuthPassword('');
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
+    localStorage.removeItem('app_currentUser');
     setCurrentTab('shop');
   };
 
@@ -106,7 +152,7 @@ export default function App() {
 
   const handleCheckout = () => {
     if (!currentUser) {
-      alert("কেনাকাটা সম্পন্ন করতে আপনাকে অবশ্যই প্রথমে রেজিস্ট্রেশন/লগইন করতে হবে!");
+      alert("অর্ডার করতে আপনাকে লগইন করতে হবে!");
       setCurrentTab('auth');
       setAuthMode('login');
       return;
@@ -125,8 +171,13 @@ export default function App() {
 
     setOrders([newOrder, ...orders]);
     setCart([]);
-    alert("আপনার অর্ডার সফলভাবে সম্পন্ন হয়েছে!");
-    setCurrentTab('history');
+    alert("অর্ডার সম্পন্ন হয়েছে!");
+
+    if (currentUser.role === 'admin') {
+      setCurrentTab('admin');
+    } else {
+      setCurrentTab('history');
+    }
   };
 
   const toggleOrderStatus = (orderId) => {
@@ -152,7 +203,7 @@ export default function App() {
 
     setProducts([...products, item]);
     setNewProd({ name: '', price: '', category: 'Audio', stock: '' });
-    alert("নতুন প্রোডাক্ট ক্যাটালগে যুক্ত হয়েছে!");
+    alert("নতুন প্রোডাক্ট যুক্ত হয়েছে!");
   };
 
   const filteredProducts = products.filter(p =>
@@ -201,11 +252,10 @@ export default function App() {
         </div>
       </header>
 
-      {/* Authentication Container (Login / Registration) */}
+      {/* Authentication Container */}
       {currentTab === 'auth' && (
         <div style={{ maxWidth: '400px', margin: '40px auto', padding: '25px', border: '1px solid #e5e7eb', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)', background: '#ffffff' }}>
           
-          {/* Tab Switcher */}
           <div style={{ display: 'flex', borderBottom: '2px solid #e5e7eb', marginBottom: '20px' }}>
             <button 
               onClick={() => { setAuthMode('login'); setAuthError(''); }} 
@@ -227,7 +277,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Registration Form */}
           {authMode === 'register' ? (
             <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <h3 style={{ margin: '0 0 10px 0', color: '#111827' }}>Create New Account</h3>
@@ -273,10 +322,9 @@ export default function App() {
               </button>
             </form>
           ) : (
-            /* Login Form */
             <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <h3 style={{ margin: '0 0 10px 0', color: '#111827' }}>Welcome Back</h3>
-              
+              <p style={{ fontSize: '12px', color: '#6b7280', margin: 0 }}>Standard Admin: admin@gmail.com | 123456</p>
               <div>
                 <label style={{ fontSize: '13px', fontWeight: 'bold', display: 'block', marginBottom: '4px' }}>Email Address</label>
                 <input 
@@ -386,7 +434,7 @@ export default function App() {
         <div style={{ marginTop: '20px' }}>
           <h3 style={{ color: '#111827' }}>My Order History</h3>
           {orders.length === 0 ? (
-            <p style={{ color: '#4b5563' }}>এখনো কোনো অর্ডার করা হয়নি।</p>
+            <p style={{ color: '#4b5563' }}>এখনো কোনো অর্ডার করা হয়নি।</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {orders.map(order => (
@@ -473,7 +521,7 @@ export default function App() {
                     </td>
                     <td style={thTdStyle}>
                       <button onClick={() => toggleOrderStatus(o.id)} style={{ padding: '4px 8px', cursor: 'pointer', borderRadius: '4px', border: '1px solid #ccc' }}>
-                        Toggle Status
+                        Status
                       </button>
                     </td>
                   </tr>
